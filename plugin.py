@@ -1335,7 +1335,7 @@ _RULE_FORMAT_HELP = (
 
 class Plugin:
     name = "EPG & Sports Editor"
-    version = "0.6.06"
+    version = "0.6.07"
     description = (
         "Transform EPG program data into virtual EPG sources using "
         "per-source, per-field regex and find/replace rules. "
@@ -1766,7 +1766,7 @@ class Plugin:
             "placeholder": "e.g. Australia/Sydney, Europe/London, America/Los_Angeles",
             "help_text": (
                 "Optional IANA timezone name (see https://en.wikipedia.org/wiki/List_of_tz_database_time_zones "
-                "for the full list). When set, enables the {start_time_local} / {start_short_local} / "
+                "for the full list). When set, enables the {start_time_local} / {start_time_local_24h} / {start_short_local} / "
                 "{start_day_local} / {start_date_local} template variables, converted from UTC with correct "
                 "DST handling, for use alongside the existing US Eastern/Central and UTC variables. This is "
                 "instance-wide — every viewer of this Dispatcharr instance sees the same local time, so pick "
@@ -1782,7 +1782,7 @@ class Plugin:
         "Variables: {away_team} {home_team} {away_team_pascal} {home_team_pascal} "
         "{start_short} {start_day} {start_date} {start_time_et_ct} "
         "{start_short_utc} {start_day_utc} {start_date_utc} {start_time_utc} "
-        "{start_short_local} {start_day_local} {start_date_local} {start_time_local} "
+        "{start_short_local} {start_day_local} {start_date_local} {start_time_local} {start_time_local_24h} "
         "(local vars need Local Display Timezone set above — blank otherwise) {game_number_suffix} "
         "{broadcast} {broadcast_line} {venue} {venue_line} {winner} {loser} {score_line} "
         "{league} {league_slug} {gamethumbs_base} {phase}\n"
@@ -3324,18 +3324,18 @@ class Plugin:
     @staticmethod
     def _local_time_strs(dt_utc, tz_name):
         """Return (start_short_local, start_day_local, start_date_local,
-        start_time_local) converted from UTC into the instance-configured
+        start_time_local, start_time_local_24h) converted from UTC into the instance-configured
         `tz_name` (an IANA zone, e.g. "Europe/London") via the stdlib zoneinfo
         module — DST-correct, unlike a fixed numeric offset. Returns four blank
         strings if `tz_name` is unset or not a recognized zone, so templates
         using these variables degrade gracefully rather than erroring."""
         if not tz_name:
-            return "", "", "", ""
+            return "", "", "", "", ""
         try:
             from zoneinfo import ZoneInfo
             local = dt_utc.astimezone(ZoneInfo(tz_name))
         except Exception:
-            return "", "", "", ""
+            return "", "", "", "", ""
 
         _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         _MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -3350,7 +3350,8 @@ class Plugin:
         start_day_local = _DAYS[local.weekday()]
         start_date_local = f"{_MONTHS[local.month - 1]} {local.day}"
         start_time_local = f"{fmt(local)} {tz_label}"
-        return start_short_local, start_day_local, start_date_local, start_time_local
+        start_time_local_24h = f"{local.hour:02d}:{local.minute:02d}"
+        return start_short_local, start_day_local, start_date_local, start_time_local, start_time_local_24h
 
     def _build_sdp_template_vars(self, event, gamethumbs_base, league_label, phase, feed_tag="", display_tz=""):
         from datetime import datetime
@@ -3374,7 +3375,7 @@ class Plugin:
         start = datetime.fromisoformat(event["start_time_utc"].replace("Z", "+00:00"))
         start_short, start_day, start_date, start_time_et_ct = self._us_time_strs(start)
         start_short_utc, start_day_utc, start_date_utc, start_time_utc = self._utc_time_strs(start)
-        start_short_local, start_day_local, start_date_local, start_time_local = self._local_time_strs(start, display_tz)
+        start_short_local, start_day_local, start_date_local, start_time_local, start_time_local_24h = self._local_time_strs(start, display_tz)
 
         game_number = event.get("game_number")
         game_number_suffix = f" (Game {game_number})" if game_number else ""
@@ -3444,6 +3445,7 @@ class Plugin:
             "start_day_local": start_day_local,
             "start_date_local": start_date_local,
             "start_time_local": start_time_local,
+            "start_time_local_24h": start_time_local_24h,
             "game_number_suffix": game_number_suffix,
             "broadcast": broadcast,
             "broadcast_line": broadcast_line,

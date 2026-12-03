@@ -363,6 +363,7 @@ All of these are available in every template field (Channel Name, Logo URL, and 
 | `{start_day_local}` | `Saturday` | Day of week, local timezone — blank if unset |
 | `{start_date_local}` | `Aug 15` | Month + day, local timezone — blank if unset |
 | `{start_time_local}` | `9:00 AM AEST` | Local time with the zone's abbreviation — blank if unset |
+| `{start_time_local_24h}` | `13:15` | 24-hour local time (`HH:MM`, no zone label) — blank if unset |
 | `{game_number_suffix}` | ` (Game 2)` | Blank unless the feed marks a game number (doubleheaders, etc.) |
 | `{broadcast}` | `ESPN Unlmtd, KUSA-TV (9NEWS)` | Raw broadcast field from the feed, blank if unknown |
 | `{broadcast_line}` | ` on ESPN Unlmtd, KUSA-TV (9NEWS)` | Pre-formatted with leading " on " — blank (not just empty) when no broadcast info exists, so your sentence doesn't end with a dangling " on " |
@@ -394,9 +395,15 @@ All of these are available in every template field (Channel Name, Logo URL, and 
 **UTC vs. ET/CT — what's actually timezone-dependent and what isn't:**
 - The **stored program times** (where each block starts/ends in your TV Guide) are always UTC, same as everything else in Dispatcharr's database — this is fully timezone-neutral and works correctly for viewers anywhere in the world regardless of which time-format variables you use in your templates. The schedule feed's game times, the matching window and the game start/end are all UTC too. The one place a timezone enters the *placement* of a block is the default **All day** Pregame Window, whose "midnight" is taken in your Local Display Timezone (US Eastern if blank) — see [Pregame and Postgame windows](#pregame-and-postgame-windows).
 - The **`{start_short}` / `{start_day}` / `{start_date}` / `{start_time_et_ct}` variables** are US Eastern/Central-formatted text, since that's the broadcast-standard convention for the leagues SDP covers (NFL, NBA, MLB, NHL, NCAA, MLS are all US sports). Use the `_utc` variants (`{start_short_utc}`, `{start_day_utc}`, `{start_date_utc}`, `{start_time_utc}`) instead if you'd rather your titles/descriptions read in UTC.
-- If your audience is mostly outside the US, set **Local Display Timezone** (in the **Sports Editor — Global Settings** section, an IANA zone name like `Europe/London` or `Australia/Sydney`) to unlock the `_local` variants (`{start_short_local}`, `{start_day_local}`, `{start_date_local}`, `{start_time_local}`) — DST-correct, unlike doing arithmetic on a UTC string. This is one setting for the whole Dispatcharr instance, not per-viewer: every viewer sees the same local time, since these EPG titles/descriptions are generated once server-side rather than rendered per-viewer at watch time. Leave it blank (the default) and the `_local` variables just render as empty strings — every existing template using only `_utc`/`_et_ct` is unaffected.
+- If your audience is mostly outside the US, set **Local Display Timezone** (in the **Sports Editor — Global Settings** section, an IANA zone name like `Europe/London` or `Australia/Sydney`) to unlock the `_local` variants (`{start_short_local}`, `{start_day_local}`, `{start_date_local}`, `{start_time_local}`, `{start_time_local_24h}`) — DST-correct, unlike doing arithmetic on a UTC string. This is one setting for the whole Dispatcharr instance, not per-viewer: every viewer sees the same local time, since these EPG titles/descriptions are generated once server-side rather than rendered per-viewer at watch time. Leave it blank (the default) and the `_local` variables just render as empty strings — every existing template using only `_utc`/`_et_ct` is unaffected.
 
 ![Local Display Timezone, in the Sports Editor — Global Settings section just above Sport Templates](screenshots/09_local_display_timezone.png)
+
+**24-hour local time (v0.6.07).** `{start_time_local_24h}` gives the kickoff as `HH:MM` in your Local Display Timezone (`13:15`, `19:00`), with no AM/PM and no zone label. It is blank when Local Display Timezone is unset. For example, a Pregame Description of `{start_day_local}, {start_date_local} at {start_time_local_24h} ({start_time_local})` with Local Display Timezone set to `Pacific/Auckland` gives `Friday, Dec 4 at 14:00 (2:00 PM NZDT)` for an 8:00 PM ET game. It only changes the text the plugin writes; it does not change how provider channel names are read or matched.
+
+![The variable in the Local Display Timezone help text and the Sport Templates variable list](screenshots/v067_local_24h_variable.png)
+
+![A Pregame block in the TV Guide using {start_time_local_24h}](screenshots/v067_local_24h_in_guide.png)
 
 ![The Sports Editor — Global Settings section, below the channel group sections](screenshots/v061_global_settings_section.png)
 
