@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T17:11:46Z",
+  "generated_at": "2026-12-24T17:49:33Z",
   "manifest": {
     "registry_url": "https://github.com/jstevenscl/epg-and-sports-editor",
     "registry_name": "jstevenscl/epg-and-sports-editor",
@@ -12,12 +12,12 @@
         "manifest_url": "zips/epg-and-sports-editor/manifest.json",
         "author": "jstevenscl",
         "license": "MIT",
-        "last_updated": "2026-12-03T17:11:46Z",
-        "latest_version": "0.6.07",
-        "latest_md5": "c44025ad18eb4c45b025aa8037595fcb",
-        "latest_sha256": "4f83226de008a762e9c2c457c4838f85e3eb4ce57df39c70a086908ababf56ac",
-        "latest_url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.07/epg-and-sports-editor-v0.6.07.zip",
-        "latest_size": 197502,
+        "last_updated": "2026-12-24T17:49:33Z",
+        "latest_version": "0.6.08",
+        "latest_md5": "5d7b42bb4112ae89b2823961e47e08e6",
+        "latest_sha256": "3210224f4dcb6d7d4a3281d0415ef559fa7b73550d339322b1c9ee5294b2873e",
+        "latest_url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.08/epg-and-sports-editor-v0.6.08.zip",
+        "latest_size": 197972,
         "help_url": "https://github.com/jstevenscl/epg-and-sports-editor#documentation",
         "min_dispatcharr_version": "0.34.0"
       }
