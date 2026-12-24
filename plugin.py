@@ -1149,6 +1149,9 @@ _MATCHUP_LEAD_RES = [
     re.compile(r"^\s*\d{1,3}\s*[|:\-]\s*"),                                         # leftover "031 | "
     re.compile(rf"^\s*{_LEAGUE_WORDS_RE_FRAG}\s*[:\-|]?\s+", re.IGNORECASE),        # repeated league word
     re.compile(r"^\s*\d{1,2}(?::\d{2})?\s*[AaPp][Mm]\s*[-:|]?\s+"),                 # "7:30PM " "8pm "
+    # "12/25 8:15pm Rams" -- numeric date then time (MegaOTT puts both inside the bracket).
+    # The time is required, so a bare number pair is never taken for a date.
+    re.compile(r"^\s*\d{1,2}/\d{1,2}\s+\d{1,2}(?::\d{2})?\s*[AaPp][Mm](?:\s+(?:E[SD]?T|C[SD]?T|M[SD]?T|P[SD]?T)\b)?\s*[-:|]?\s+"),
     # "4K - SNF ", "HD MNF: ", bare "TNF " -- a resolution/quality tag (optional)
     # plus an NFL prime-time broadcast-slot code. The kickoff time that usually
     # follows ("8:20pm Rams at Broncos") is stripped separately, on a later pass,
@@ -1636,7 +1639,9 @@ class Plugin:
                         "current game, etc.) but whose raw provider name shows an already-"
                         "past date/time (e.g. \"SEP 27 - 8:50 PM ET\"), hide it from the "
                         "guide/output instead of leaving it visible — a numbered channel slot "
-                        "showing yesterday's game until the provider's next refresh. Only ever "
+                        "showing yesterday's game until the provider's next refresh. A name with "
+                        "two recognised teams but no date is also hidden while the schedule has "
+                        "no game for them in the last or next two weeks. Only ever "
                         "un-hides a channel this feature itself hid — a channel you hide "
                         "manually for any other reason is never touched. Requires Dispatcharr "
                         "v0.26.0+ (older versions don't have the hidden-from-output field)."
@@ -3513,8 +3518,9 @@ class Plugin:
             for ch in Channel.objects.filter(auto_created=True, channel_group=group, id__in=released):
                 try:
                     stale_when = self._stale_game_start(ch, sport, events) if events else None
+                    no_game = bool(events) and self._no_scheduled_game(ch, sport, events)
                     if self._apply_past_date_hide(ch, False, True, hidden_ids, grace_hours, None,
-                                                  stale_when=stale_when, merged_ids=merged_ids):
+                                                  stale_when=stale_when, merged_ids=merged_ids, no_game=no_game):
                         changed = True
                 except Exception as exc:
                     LOGGER.warning(f"EPG & Sports Editor: past-date hide of released duplicate '{ch.name}' failed: {exc}")
@@ -3828,7 +3834,7 @@ class Plugin:
 
     @staticmethod
     def _apply_past_date_hide(ch, matched, hide_setting_on, hidden_ids, grace_hours=PAST_CHANNEL_GRACE_HOURS,
-                              provider_tz=None, stale_when=None, merged_ids=frozenset()):
+                              provider_tz=None, stale_when=None, merged_ids=frozenset(), no_game=False):
         """"Hide auto-created channels with a past date in their name" — opt-in per
         group. `hidden_ids` is the persistent set of Channel ids THIS feature has
         hidden (see HIDDEN_PAST_CHANNELS_PROP_KEY); mutated in place. Never hides a
@@ -3877,7 +3883,8 @@ class Plugin:
         # parsing a time out of free text; the name parse is only for raw provider names.
         when = _generated_game_start(ch) or _parse_embedded_datetime(ch.name, provider_tz) or stale_when
         now = datetime.now(timezone.utc)
-        is_past = when is not None and when < now - timedelta(hours=grace_hours)
+        # With no date anywhere, "the schedule has no game for these teams" also counts.
+        is_past = no_game if when is None else when < now - timedelta(hours=grace_hours)
         if is_past and _has_current_generated_epg(ch, now):
             # The name's date says "past", but this plugin's own Pregame/Live/Postgame
             # blocks for the channel haven't finished yet — the game is still current
@@ -3897,10 +3904,12 @@ class Plugin:
                 return False
             Channel.objects.filter(pk=ch.pk).update(hidden_from_output=True)
             hidden_ids.add(ch.id)
-            LOGGER.info(
-                f"EPG & Sports Editor: hid channel {ch.id} '{ch.name}' (past-date hide: game start "
-                f"{when:%Y-%m-%d %H:%M}Z (from the name, or the past schedule game it matches) is more than {grace_hours:g}h ago, no current game match)"
-            )
+            if when is None:
+                reason = "no date in the name, and the schedule has no recent or upcoming game for these teams"
+            else:
+                reason = (f"game start {when:%Y-%m-%d %H:%M}Z (from the name, or the past schedule game it matches) "
+                          f"is more than {grace_hours:g}h ago, no current game match")
+            LOGGER.info(f"EPG & Sports Editor: hid channel {ch.id} '{ch.name}' (past-date hide: {reason})")
             return True
 
         if ch.id in hidden_ids:
@@ -4030,6 +4039,42 @@ class Plugin:
             return datetime.fromisoformat(event["start_time_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
         except Exception:
             return None
+
+    NO_GAME_LOOKAHEAD_DAYS = 14
+
+    def _no_scheduled_game(self, ch, sport_slug, events):
+        """True when both of a channel's team names are recognised in the league's schedule
+        but the two have no game from STALE_LOOKBACK_DAYS ago to NO_GAME_LOOKAHEAD_DAYS
+        ahead. Covers a dateless name left over from a game too old for _stale_game_start to
+        find. Deliberately conservative: an unrecognised name, or a league with nothing
+        upcoming in the feed (off-season, or a stale feed), is never treated as "no game"."""
+        from datetime import datetime, timezone
+        if sport_slug == _ANY_SPORT_VALUE or _SPORT_MATCH_MODE.get(sport_slug, "matchup") != "matchup":
+            return False
+        try:
+            matchup = self._extract_matchup_teams(ch.name, strip_noise=sport_slug in _NOISE_STRIP_SPORTS)
+            if not matchup:
+                return False
+            score_fn = self._person_name_score if sport_slug in _PERSON_VS_PERSON_SPORTS else self._team_match_score
+            if self._find_sdp_event(matchup[0], matchup[1], sport_slug, events, score_fn=score_fn,
+                                    back_hours=self.STALE_LOOKBACK_DAYS * 24,
+                                    forward_days=self.NO_GAME_LOOKAHEAD_DAYS):
+                return False
+            now = datetime.now(timezone.utc)
+            pool = _SPORT_SLUG_POOL.get(sport_slug, (sport_slug,))
+            unrecognised = list(matchup)
+            upcoming = False
+            for ev in events:
+                if ev.get("league_slug") not in pool or not ev.get("start_time_utc"):
+                    continue
+                if datetime.fromisoformat(ev["start_time_utc"].replace("Z", "+00:00")) > now:
+                    upcoming = True
+                teams = [(ev.get(f"{side}_team_name"), ev.get(f"{side}_team_abbr"), ev.get(f"{side}_team_short_name"))
+                         for side in ("away", "home")]
+                unrecognised = [t for t in unrecognised if not any(score_fn(t, *team) >= 0.85 for team in teams)]
+            return upcoming and not unrecognised
+        except Exception:
+            return False
 
     def _process_sports_editor_channel(self, ch, sport_slug, events, settings, epg_source):
         """Try to match `ch` (already renamed by regex rules, if any) to a live SDP
@@ -4279,8 +4324,10 @@ class Plugin:
                         if is_matched:
                             matched += 1
                         stale_when = None if is_matched or not hide_setting_on else self._stale_game_start(ch, sport, events)
+                        no_game = bool(hide_setting_on and not is_matched) and self._no_scheduled_game(ch, sport, events)
                         if self._apply_past_date_hide(ch, is_matched, hide_setting_on, hidden_ids, grace_hours, provider_tz,
-                                                      stale_when=stale_when, merged_ids=merged_ids):
+                                                      stale_when=stale_when, merged_ids=merged_ids,
+                                                      no_game=no_game):
                             hidden_ids_changed = True
                     except Exception as e:
                         LOGGER.warning(f"EPG & Sports Editor: sports editor EPG match failed for '{ch.name}': {e}")
@@ -4360,8 +4407,10 @@ class Plugin:
                             if len(examples) < 5:
                                 examples.append(f"  '{old_name}' -> '{ch.name}'")
                         stale_when = None if is_matched or not hide_setting_on else self._stale_game_start(ch, sport, events)
+                        no_game = bool(hide_setting_on and not is_matched) and self._no_scheduled_game(ch, sport, events)
                         if self._apply_past_date_hide(ch, is_matched, hide_setting_on, hidden_ids, grace_hours, provider_tz,
-                                                      stale_when=stale_when, merged_ids=merged_ids):
+                                                      stale_when=stale_when, merged_ids=merged_ids,
+                                                      no_game=no_game):
                             hidden_ids_changed = True
                             if not was_hidden_by_us and ch.id in hidden_ids:
                                 group_hidden += 1
