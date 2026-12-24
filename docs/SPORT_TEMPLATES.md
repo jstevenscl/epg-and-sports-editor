@@ -110,6 +110,11 @@ Some providers reuse a fixed numbered channel slot for each day's game, and it b
 
 - Only acts on a channel that **didn't** get a real Sport Template match this run and whose raw name has a recognizable embedded date/time — it parses the same kind of text the matching engine already strips as noise (`SEP 27 - 8:50 PM ET`, `23 Aug 01:35 PM ET`, and as of v0.5.07 also `Wednesday Sep 30 at 1:00 PM NZDT` and all-numeric `9.29 8:00 PM ET`), so no separate configuration is needed. A channel whose name has no date the plugin can read is handled by the schedule instead (next bullet).
 - **Names with no date (v0.6.08+).** `NFL 03: Houston Texans @ Cleveland Browns 1:00 PM` says nothing about the day. If both team names are recognised in the league's schedule but the two have no game in the last two weeks or the next two weeks, the channel is hidden. It is un-hidden as soon as a game for them comes within range. A name the schedule doesn't recognise is never hidden this way, and neither is anything while the league has no upcoming games in the schedule (off-season).
+
+  ![Old dateless NFL channels hidden, the current game matched](screenshots/v068_hide_unscheduled_channels.png)
+
+  *Channel list with hidden channels shown (the crossed-out eye marks a hidden one).*
+
 - **Which start time is used (v0.5.16+).** For a channel the plugin has matched to a game, the exact kickoff it stored on that channel's generated EPG (always UTC) is used, as long as the channel still has the name the plugin gave it. The time written in the name is only read for raw provider names the plugin hasn't matched, or after the provider has renamed the channel.
 - **How long after the game?** "Past" means that start time is more than the **Hide Past-Date Channels After** setting ago (Settings, near Postgame Window; default **4 hours**, v0.5.07+). It counts from the game's **start**, not its end. A channel that still matches a game is never hidden, so if your game length + Postgame Window is longer than this number, the channel hides when that window ends.
 - Hiding uses Dispatcharr's own **`hidden_from_output`** channel field (requires **Dispatcharr v0.26.0+**) — the channel stays in Dispatcharr, keeps its identity, and Auto Channel Sync keeps updating it normally; it's just excluded from HDHR/M3U/EPG/XC output until un-hidden.
