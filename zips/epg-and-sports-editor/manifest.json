@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T17:49:33Z",
+  "generated_at": "2026-12-28T05:28:32Z",
   "manifest": {
     "slug": "epg-and-sports-editor",
     "name": "EPG & Sports Editor",
@@ -7,19 +7,29 @@
     "author": "jstevenscl",
     "registry_url": "https://github.com/jstevenscl/epg-and-sports-editor",
     "registry_name": "jstevenscl/epg-and-sports-editor",
-    "last_updated": "2026-12-24T17:49:33Z",
+    "last_updated": "2026-12-28T05:28:32Z",
     "latest": {
-      "version": "0.6.08",
-      "url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.08/epg-and-sports-editor-v0.6.08.zip",
-      "checksum_md5": "5d7b42bb4112ae89b2823961e47e08e6",
-      "checksum_sha256": "3210224f4dcb6d7d4a3281d0415ef559fa7b73550d339322b1c9ee5294b2873e",
-      "size": 197972,
-      "last_updated": "2026-12-24T17:49:33Z",
-      "build_timestamp": "2026-12-24T17:49:33Z",
+      "version": "0.6.09",
+      "url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.09/epg-and-sports-editor-v0.6.09.zip",
+      "checksum_md5": "ad9ee2f7d88b4fd5db6f42d7cf325bc0",
+      "checksum_sha256": "c155bb4823405fff59e7f6ee6ef29e0dcda6a24a742eb428343e68c19a86673f",
+      "size": 198799,
+      "last_updated": "2026-12-28T05:28:32Z",
+      "build_timestamp": "2026-12-28T05:28:32Z",
       "min_dispatcharr_version": "0.34.0",
-      "latest_url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.08/epg-and-sports-editor-v0.6.08.zip"
+      "latest_url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.09/epg-and-sports-editor-v0.6.09.zip"
     },
     "versions": [
+      {
+        "version": "0.6.09",
+        "url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.09/epg-and-sports-editor-v0.6.09.zip",
+        "checksum_md5": "ad9ee2f7d88b4fd5db6f42d7cf325bc0",
+        "checksum_sha256": "c155bb4823405fff59e7f6ee6ef29e0dcda6a24a742eb428343e68c19a86673f",
+        "size": 198799,
+        "last_updated": "2026-12-28T05:28:32Z",
+        "build_timestamp": "2026-12-28T05:28:32Z",
+        "min_dispatcharr_version": "0.34.0"
+      },
       {
         "version": "0.6.08",
         "url": "https://github.com/jstevenscl/epg-and-sports-editor/releases/download/v0.6.08/epg-and-sports-editor-v0.6.08.zip",
