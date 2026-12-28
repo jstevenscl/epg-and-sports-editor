@@ -19,6 +19,9 @@ Dispatcharr 0.34 introduced the plugin format 0.6 is built on, so 0.6 cannot be 
 
 **Upgrading from 0.5.x on Dispatcharr 0.34+?** Update from the plugin page. Your settings, virtual EPGs and sports-editor groups are kept, and the Include / Exclude / Fill group fields convert to the new pickers automatically. There is no Restart Dispatcharr step any more.
 
+**What's new in 0.6.09**
+- **Schedules Direct programme posters now show** (reported by l00ft). The guide data was right, but every poster link on a Schedules Direct source's virtual EPG returned 404, so Plex showed no programme pictures. Dispatcharr only serves those posters for the original Schedules Direct source, not for a copy. The plugin now links each virtual programme to the original programme's poster. **Needs one setting:** enter the address your Plex/clients use to reach Dispatcharr (for example `http://192.168.1.10:9191`) in **Dispatcharr Base URL (Schedules Direct posters)** at the top of the EPG Sources section, then run **Apply Now** (or wait for the next EPG refresh). Until it is set, Schedules Direct programmes on the virtual EPG have no poster and the log says how many were skipped. Not yet confirmed on a live Schedules Direct account.
+
 **What's new in 0.6.08**
 - **Old channels with no date in the name are now hidden** (reported by BruceShart). A name like `NFL 03: Houston Texans @ Cleveland Browns 1:00 PM` could stay visible for weeks once its game was too old for the schedule to list. With **Hide auto-created channels with a past date in their name** on, a channel like this is now hidden when both teams are recognised but have no game in the last or next two weeks. It is shown again once a game for them comes within range.
 - **Date and time inside brackets now match** (reported by BruceShart). `US| NFL LIVE 04 [12/25 8:15pm Rams at Seahawks]` was not matched because the date and time were read as part of the first team's name.
@@ -378,6 +381,8 @@ regex::^(.*\blive\b.*)$::$1 [LIVE]
 ## Settings Reference
 
 ### EPG Sources
+
+**Dispatcharr Base URL (Schedules Direct posters)** is one global setting at the top of this section. It is only needed for Schedules Direct sources: enter the address your Plex/clients use to reach Dispatcharr (scheme, host and port, for example `http://192.168.1.10:9191`). Without it, Schedules Direct programmes on the virtual EPG have no poster.
 
 Each EPG source in Dispatcharr gets its own section. Per-source settings:
 
