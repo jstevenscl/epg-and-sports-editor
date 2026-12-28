@@ -1983,6 +1983,20 @@ class Plugin:
                 ),
             }
         ]
+        fields.append({
+            "id": "sd_poster_base_url",
+            "label": "Dispatcharr Base URL (Schedules Direct posters)",
+            "type": "text",
+            "default": "",
+            "placeholder": "http://192.168.1.10:9191",
+            "help_text": (
+                "Only needed for Schedules Direct sources. The address your Plex/clients use to "
+                "reach Dispatcharr (scheme + host + port, no trailing path). Programme posters "
+                "on the virtual EPG are linked back to the original Schedules Direct programmes "
+                "using this address. Leave blank and SD programmes on the virtual EPG will have "
+                "no poster (they would otherwise be broken links)."
+            ),
+        })
         if sources:
             for source in sources:
                 sid = source.id
@@ -4906,6 +4920,32 @@ class Plugin:
 
     # ── Transform ─────────────────────────────────────────────────────────
 
+    @staticmethod
+    def _rewrite_sd_poster(custom_props, program_id, origin, warn_state):
+        """Make a copied Schedules Direct programme's poster work on the virtual EPG.
+
+        Dispatcharr's XMLTV output turns `sd_icon` into a poster link using the COPY's
+        programme id, and its poster endpoint 404s unless the programme's source is
+        `schedules_direct` — the virtual source is `xmltv`, so every such link is dead.
+        Instead, point `icon` at the ORIGINAL programme's poster (which does work) and drop
+        `sd_icon` from the copy. Mutates custom_props in place."""
+        sd_icon = custom_props.get("sd_icon")
+        if not sd_icon:
+            return
+        custom_props.pop("sd_icon", None)
+        custom_props.pop("sd_icon_missing", None)
+        if custom_props.get("icon"):
+            return  # an explicit icon already wins in Dispatcharr's output
+        if not origin:
+            warn_state["missing_origin"] += 1
+            return
+        try:
+            from apps.epg.utils import sd_poster_proxy_path
+        except Exception:
+            warn_state["no_helper"] = True
+            return
+        custom_props["icon"] = f"{origin}{sd_poster_proxy_path(program_id, sd_icon)}"
+
     def _do_transform_source(self, source, settings, _reparse="stale"):
         """Copy ProgramData from source into its virtual EPG, applying rules.
         Only processes channels actually mapped to user channels (pre- or post-setup).
@@ -4925,6 +4965,8 @@ class Plugin:
             c.strip() for c in (settings.get(f"src_{source.id}_force_category", "") or "").split(",") if c.strip()
         ]
         synth_episode_num = bool(settings.get(f"src_{source.id}_synth_episode_num", False))
+        poster_origin = (settings.get("sd_poster_base_url") or "").strip().rstrip("/")
+        warn_state = {"missing_origin": 0, "no_helper": False}
 
         # Channels may be on the original source (pre-setup) or virtual (post-setup).
         # Checking both ensures we always find the right set regardless of state.
@@ -4986,6 +5028,7 @@ class Plugin:
                     continue
                 for prog in ProgramData.objects.filter(epg=se).iterator(chunk_size=500):
                     custom_props = dict(prog.custom_properties or {})
+                    self._rewrite_sd_poster(custom_props, prog.id, poster_origin, warn_state)
                     if series_categories:
                         existing_cats = custom_props.get("categories") or []
                         custom_props["categories"] = list(dict.fromkeys([*existing_cats, *series_categories]))
@@ -5023,6 +5066,18 @@ class Plugin:
             if batch:
                 ProgramData.objects.bulk_create(batch)
                 total += len(batch)
+
+        if warn_state["missing_origin"]:
+            LOGGER.warning(
+                f"EPG & Sports Editor: '{source.name}' — {warn_state['missing_origin']:,} Schedules Direct "
+                "programs have posters but no poster was linked: set 'Dispatcharr Base URL (Schedules "
+                "Direct posters)' in the plugin settings to enable them."
+            )
+        if warn_state["no_helper"]:
+            LOGGER.warning(
+                f"EPG & Sports Editor: '{source.name}' — this Dispatcharr has no Schedules Direct poster "
+                "proxy; Schedules Direct posters were skipped."
+            )
 
         _invalidate_epg_output_cache()
         # Visible proof in Dispatcharr's EPG Sources list that the copy ran (and when) —
