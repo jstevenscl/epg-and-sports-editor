@@ -19,6 +19,10 @@ Dispatcharr 0.34 introduced the plugin format 0.6 is built on, so 0.6 cannot be 
 
 **Upgrading from 0.5.x on Dispatcharr 0.34+?** Update from the plugin page. Your settings, virtual EPGs and sports-editor groups are kept, and the Include / Exclude / Fill group fields convert to the new pickers automatically. There is no Restart Dispatcharr step any more.
 
+**What's new in 0.6.10**
+- **Games are matched up to 14 days ahead** (was 10), so a championship or bowl channel your provider creates early is matched sooner. Network-only channels such as `ESPN2` still look 10 days ahead.
+- **Dates like `2027-01-11 19:30 EST` in a channel name are now read.** A channel named for one date is no longer matched to a different meeting of the same teams, and with past-date hiding on, it can now be hidden once that date has passed.
+
 **What's new in 0.6.09**
 - **Schedules Direct programme posters now show** (reported by l00ft). The guide data was right, but every poster link on a Schedules Direct source's virtual EPG returned 404, so Plex showed no programme pictures. Dispatcharr only serves those posters for the original Schedules Direct source, not for a copy. The plugin now links each virtual programme to the original programme's poster. **Needs one setting:** enter the address your Plex/clients use to reach Dispatcharr (for example `http://192.168.1.10:9191`) in **Dispatcharr Base URL (Schedules Direct posters)** at the top of the EPG Sources section, then run **Apply Now** (or wait for the next EPG refresh). Until it is set, Schedules Direct programmes on the virtual EPG have no poster and the log says how many were skipped. Not yet confirmed on a live Schedules Direct account.
 
