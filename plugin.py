@@ -751,7 +751,9 @@ _DATE_TIME_SEP_RE_FRAG = r'(?:\s*[-–—@,]\s*|\s+at\s+|\s+)'
 # Also handles a purely numeric month.day date ("9.29 8:00 PM ET"), a "Wednesday Sep
 # 30 at 1:00 PM NZDT" style, and explicit timezone abbreviations beyond ET/CT/MT/PT.
 _EMBEDDED_DATETIME_RE = re.compile(
-    rf'(?:(?P<day1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?P<mon1>{_MONTHS_RE_FRAG})'
+    # ISO form "2027-01-11 19:30" states its own year.
+    rf'(?:(?<!\d)(?P<iso_y>20\d{{2}})-(?P<iso_m>\d{{2}})-(?P<iso_d>\d{{2}})(?!\d)'
+    rf'|(?P<day1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?P<mon1>{_MONTHS_RE_FRAG})'
     rf'|(?P<mon2>{_MONTHS_RE_FRAG})\.?\s+(?P<day2>\d{{1,2}})(?:st|nd|rd|th)?'
     rf'|(?<![\d./:])(?P<num1>\d{{1,2}})[./](?P<num2>\d{{1,2}})(?![\d./:]))'
     rf'{_DATE_TIME_SEP_RE_FRAG}'
@@ -847,14 +849,16 @@ def _parse_embedded_datetime(text, provider_tz=None):
     date/time is found — or if the time carries a zone label the parser doesn't
     understand (CET, JST, "+03", ...), since guessing a zone there is wrong by hours.
     A time with NO label is read in `provider_tz` (IANA name, default US Eastern).
-    Assumes the current year, correcting for a Dec/Jan boundary by picking whichever
+    Without a stated year (only the YYYY-MM-DD form has one) it assumes the current one, correcting for a Dec/Jan boundary by picking whichever
     of {this year, last year, next year} lands closest to now."""
     from datetime import datetime, timezone, timedelta
 
     for m in _EMBEDDED_DATETIME_RE.finditer(text or ""):
         ampm = (m.group("ampm") or "").lower()
         tz_name = (m.group("tz") or "").upper()
-        if m.group("num1") is not None:
+        if m.group("iso_y") is not None:
+            month, day = int(m.group("iso_m")), int(m.group("iso_d"))
+        elif m.group("num1") is not None:
             # A bare "9.29" is also what sub-channel numbers ("4.1 7:00") and versions
             # look like — only trust it when the time carries AM/PM or a timezone.
             if not ampm and not tz_name:
@@ -903,7 +907,8 @@ def _parse_embedded_datetime(text, provider_tz=None):
 
     now = datetime.now(timezone.utc)
     best = None
-    for year in (now.year, now.year - 1, now.year + 1):
+    iso_year = m.group("iso_y")
+    for year in (int(iso_year),) if iso_year else (now.year, now.year - 1, now.year + 1):
         tz = _tz_for(year)
         try:
             candidate = datetime(year, month, day, hour, minute, tzinfo=tz)
@@ -1338,7 +1343,7 @@ _RULE_FORMAT_HELP = (
 
 class Plugin:
     name = "EPG & Sports Editor"
-    version = "0.6.09"
+    version = "0.6.10"
     description = (
         "Transform EPG program data into virtual EPG sources using "
         "per-source, per-field regex and find/replace rules. "
@@ -2988,7 +2993,7 @@ class Plugin:
         return max(cls._team_match_score(v, *candidates) for v in variants)
 
     def _find_sdp_event(self, away_text, home_text, league_slug, events, score_fn=None,
-                        back_hours=20, forward_days=10):
+                        back_hours=20, forward_days=14):
         """Best-match a channel's parsed away/home team text against cached SDP
         events for the given league, within a sensible time window. Returns the
         event dict, or None if nothing scores well enough to be confident."""
@@ -4163,7 +4168,7 @@ class Plugin:
         # formats do: "SEP 25 - 7:30 PM ET", "Sep 26 7:00 PM", etc.), and the matched
         # event's date disagrees with it by more than a day and a half, reject the
         # match outright rather than trust it. This catches a real, reported failure
-        # mode: a channel whose own named game has aged out of the 20h-back/10-day-
+        # mode: a channel whose own named game has aged out of the 20h-back/14-day-
         # forward matching window (it's stale — never got reprocessed while that game
         # was still current) has no correct candidate left, but the SAME two teams
         # often play again later in the window/season — that unrelated future
