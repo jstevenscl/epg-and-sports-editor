@@ -390,8 +390,8 @@ All of these are available in every template field (Channel Name, Logo URL, and 
 | `{court_line}` | ` on P&G Stadium Court` | Pre-formatted with leading " on ", blank (not just empty) when court is unknown |
 | `{result}` | `Novak Djokovic bt Thiago Agustin Tirante 6-2 6-4` | **Tennis only.** Free-text final result — tennis doesn't use the numeric `{score_line}` team sports do, since SDP reports it as text |
 | `{result_line}` | ` — Novak Djokovic bt Thiago Agustin Tirante 6-2 6-4` | Pre-formatted with a leading " — ", blank until the match has a result |
-| `{feed_tag}` | `HOME` | Populated when your provider runs separate regional-broadcast channels for the same game, tagged `HOME`/`AWAY`/`NATIONAL` right before the date/time in the raw auto-sync name (e.g. `... Baltimore Orioles HOME 23 Aug 01:35 PM ET`) — confirmed on MLB, and the same shape applies to any matchup sport (NBA, NFL, etc.) whose provider tags feeds this way. Blank for every other provider. |
-| `{feed_line}` | ` (Home Feed)` | Pre-formatted from `{feed_tag}` — blank (not just empty) when there's no feed tag, so a shared Channel Name template doesn't grow a dangling suffix for providers that don't split feeds |
+| `{feed_tag}` | `HOME` | Populated when your provider runs separate regional-broadcast channels for the same game, tagged `HOME`/`AWAY`/`NATIONAL` right before the date/time in the raw auto-sync name (e.g. `... Baltimore Orioles HOME 23 Aug 01:35 PM ET`) — confirmed on MLB, and the same shape applies to any matchup sport (NBA, NFL, etc.) whose provider tags feeds this way. Also populated when the provider names the feed in a parenthetical before the date, e.g. `NBA League Pass 01: Pistons vs Pelicans (Pistons In-Arena) @ 30 Dec 07:00 PM ET` → `Pistons In-Arena` (v0.6.11; the parenthetical must end in `In-Arena`, `Arena`, `Feed` or `Broadcast`, so a team qualifier like `Miami (OH)` is never read as a feed). Blank for every other provider. |
+| `{feed_line}` | ` (Home Feed)` | Pre-formatted from `{feed_tag}` — blank (not just empty) when there's no feed tag, so a shared Channel Name template doesn't grow a dangling suffix for providers that don't split feeds. `HOME`/`AWAY`/`NATIONAL` render as ` (Home Feed)`; a provider's own feed name renders as-is, e.g. ` (Pistons In-Arena)` |
 
 | `{stream_count}` | `3` | **Channel Name only.** How many streams the channel has right now (1 when it has just one). See [Showing how many streams a channel has](#showing-how-many-streams-a-channel-has-v0605) |
 | `{stream_count_tag}` | ` (3)` | **Channel Name only.** Blank when the channel has one stream, ` (N)` when it has more. Carries its own leading space |
@@ -567,6 +567,12 @@ That name has no `Team @ Team` shape, so it needs [Network Channel matching](#th
 
 **A provider's numbered or "ALT" second feed of a network (`BIG TEN NETWORK 2`, `BIG TEN NETWORK ALT`, etc.) isn't recognized for Network Channel matching.**
 Fixed in v0.5.01 (numbered feeds) and v0.5.06 (`ALT`/`ALTERNATE` feeds). SDP only carries one code per network (`BTN`, no separate `BTN2` or `BTN ALT`), so a trailing regional/alternate-feed marker is stripped before matching — `BIG TEN NETWORK 2` and `BIG TEN NETWORK ALT` both resolve to the same `BTN` as `BIG TEN NETWORK`. Networks whose code genuinely ends in a digit with no preceding space (`ESPN2`, `FS1`) are unaffected.
+
+**Two channels for the same game (`(Pistons In-Arena)` / `(Pelicans In-Arena)`) get identical names and descriptions.**
+Fixed in v0.6.11 (GH #40). A feed named in a parenthetical before the date wasn't recognized, so `{feed_tag}`/`{feed_line}` came back blank. Add `{feed_line}` to Channel Name (and `{feed_tag}` to a description) — `{away_team_pascal} @ {home_team_pascal}{feed_line}` → `Orlando Magic @ Detroit Pistons (Pistons In-Arena)`.
+
+![Renamed channels](screenshots/v0611_feed_in_arena_channels.jpg)
+![Guide descriptions](screenshots/v0611_feed_in_arena_guide.png)
 
 **`{feed_line}`/`{feed_tag}` is empty even though the provider clearly tags Home/Away feeds.**
 Fixed in v0.5.01. Some providers separate the feed tag from the date with a literal `@` (`... HOME @ 27 Sep 01:05 PM ET`) instead of a space (`... HOME 23 Aug 01:35 PM ET`) — only the space-separated shape was recognized before. Both are handled now.

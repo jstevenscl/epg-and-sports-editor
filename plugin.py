@@ -732,6 +732,16 @@ _TRAILING_FEED_TAG_ONLY_RE = re.compile(
     rf'(?P<feed>{_FEED_TAG_WORDS_RE_FRAG})(?=\s+{_FEED_TAG_DATE_CONNECTOR_RE_FRAG}\d{{1,2}}\s+{_MONTHS_RE_FRAG}\s+\d{{1,2}}:\d{{2}})',
     re.IGNORECASE,
 )
+# Some providers instead name the feed in a parenthetical just before the date:
+# "NBA League Pass 01: Pistons vs Pelicans (Pistons In-Arena) @ 30 Dec 07:00 PM ET".
+# Only a parenthetical that ends in an In-Arena/Arena/Feed/Broadcast word counts, so
+# a real team qualifier like "Miami (OH)" is never treated as a feed. Captured by
+# _extract_feed_tag and stripped from the matchup text by _strip_provider_noise.
+_PAREN_FEED_RE = re.compile(
+    r'\s*\(\s*(?P<feed>[^()]{1,40}?\b(?:In[- ]?Arena|Arena|Feed|Broadcast))\s*\)(?=\s*(?:@\s*)?(?:\d{1,2}\s+)?'
+    + _MONTHS_RE_FRAG + r'\b|\s*$)',
+    re.IGNORECASE,
+)
 # "TSN+ | Event 1 | 7:45AM PGA TOUR Live: ..." -- no digit before the first "|" so
 # _LEADING_FEED_TAG_RE doesn't catch it; handled as its own pipe-delimited shape.
 _LEADING_PIPE_EVENT_RE = re.compile(
@@ -1343,7 +1353,7 @@ _RULE_FORMAT_HELP = (
 
 class Plugin:
     name = "EPG & Sports Editor"
-    version = "0.6.10"
+    version = "0.6.11"
     description = (
         "Transform EPG program data into virtual EPG sources using "
         "per-source, per-field regex and find/replace rules. "
@@ -2838,6 +2848,7 @@ class Plugin:
         s = (name or "").strip()
         s = _LEADING_PIPE_EVENT_RE.sub("", s).strip()
         s = _LEADING_FEED_TAG_RE.sub("", s).strip()
+        s = _PAREN_FEED_RE.sub("", s, count=1).strip()
         s = _TRAILING_FEED_DATETIME_RE.sub("", s).strip()
         s = _TRAILING_AT_DATE_RE.sub("", s).strip()
         s = _TRAILING_ISO_DT_RE.sub("", s).strip()
@@ -2852,7 +2863,11 @@ class Plugin:
         provider doesn't tag feeds this way — safe no-op for every other
         provider/sport."""
         m = _TRAILING_FEED_TAG_ONLY_RE.search(name or "")
-        return m.group("feed").upper() if m else ""
+        if m:
+            return m.group("feed").upper()
+        # Parenthetical feed name ("(Pistons In-Arena)"): keep the provider's own text.
+        m = _PAREN_FEED_RE.search(name or "")
+        return re.sub(r"\s+", " ", m.group("feed")).strip() if m else ""
 
     def _extract_matchup_teams(self, channel_name, strip_noise=False):
         """Split a channel name like 'Kansas City Chiefs @ Buffalo Bills' (already
@@ -3450,7 +3465,12 @@ class Plugin:
         # regional-broadcast channels for the same game — without this, both
         # feeds would render to an identical Channel Name. Blank for every
         # provider that doesn't tag feeds this way.
-        feed_line = f" ({feed_tag.title()} Feed)" if feed_tag else ""
+        # HOME/AWAY/NATIONAL read as "(Home Feed)"; a provider's own feed name such as
+        # "Pistons In-Arena" is already descriptive, so it is shown as-is.
+        if feed_tag in ("HOME", "AWAY", "NATIONAL"):
+            feed_line = f" ({feed_tag.title()} Feed)"
+        else:
+            feed_line = f" ({feed_tag})" if feed_tag else ""
 
         return {
             "away_team": away_slug,
